@@ -1,0 +1,55 @@
+# Day-0 Bootstrap & Scope-Calibrated Governance
+
+Choose the smallest scope that matches the **current** problem. Never scaffold multi-module governance for a 1–3 workflow app.
+
+## Scope Decision
+
+| Predicate | Scope `S` — Lean App / API (Default) | Scope `M` — Modular Monolith |
+| :--- | :--- | :--- |
+| **Trigger** | 1–3 core workflows, MVP, portfolio app | >3 independent domains sharing one deployment |
+| **Layout** | Flat vertical slices (`models.py`, `domain.py`, `service.py`, `routes.py` or Django app) | `src/modules/<domain>/` (same 4–5 files + `api.py` public facade) |
+| **Module enforcement** | None (`tach.toml` forbidden) | `tach.toml` allowing cross-module imports **only** via `<domain>.api` |
+| **`AGENTS.md` ceiling** | **30–45 lines** | **45–60 lines** |
+
+Split a file into a subfolder (e.g. `routes/`) **only** after it exceeds ~350 lines. Never create `application/ports/`, `infrastructure/adapters/`, `presentation/`, or `composition.py` boilerplate by default.
+
+## Standard Tooling (`pyproject.toml`)
+
+Use ecosystem tools only — **never** generate custom AST audit scripts (`tests/architecture/`, `scripts/audit_*.py`) or multi-file doc-lint pipelines:
+
+* Package/env: `uv`
+* Lint & format: `ruff` (enable `B`, `SIM`, `ASYNC`, `S`, `UP`, `I`, `FAST` for FastAPI or `DJ` for Django; **do not** enforce arbitrary `max-complexity` or `depth <= 2` caps)
+* Type checking: `basedpyright` (`standard` or `strict` without fighting ORM metaprogramming) or `ty`
+* Tests: `pytest` (unit tests on pure `domain.py`; integration tests against real PostgreSQL/Valkey via Docker with transaction rollback; named fakes **only** for external third-party APIs)
+* Security: `gitleaks` in CI; for Django add `python manage.py check --deploy`
+* Modular boundaries (Scope `M` only): `tach check`
+
+## `AGENTS.md` Positive Contract (Max 60 Lines)
+
+Write `AGENTS.md` in the user's requested project language using **exactly these 4 compact sections**:
+
+```markdown
+# AGENTS.md
+
+## 1. Stack & Commands
+- Package manager: `uv` (never global `pip`).
+- Checks: `uv run ruff check . && uv run ruff format --check . && uv run basedpyright && uv run pytest`
+  (Scope M adds: `&& uv run tach check`)
+
+## 2. Structure & Boundaries
+- Scope [S|M]: <list actual folders — max 5 lines>.
+- Pure rules/transitions stay in `domain.py` (no framework/DB/I/O imports).
+- Use <Framework> batteries directly (`<e.g. SQLAlchemyPlugin / Annotated Depends / Django ORM>`).
+- Scope M only: cross-module calls go through `src/modules/<name>/api.py`, enforced by `tach`.
+
+## 3. Non-Negotiable Rules
+- No `RepositoryPort`, `UnitOfWork` Protocol, or `InMemoryRepository` over the local DB.
+- `Protocol` / `Callable` seams only for external third-party APIs (Stripe, SMS, S3, media).
+- Validate inputs at the HTTP/WS edge, enforce resource ownership (Anti-IDOR), commit transactions cleanly, and raise contextual exceptions (`offending value + expected shape`).
+- Never simulate fake domain integrations (stubbed external portals/biometrics).
+
+## 4. Definition of Done
+- `ruff`, typecheck, [tach,] and `pytest` (with real DB integration tests) exit 0.
+```
+
+Stop once the 4 sections are filled. Do not add ADRs, user-story templates, or multi-page style manuals on Day 0.
