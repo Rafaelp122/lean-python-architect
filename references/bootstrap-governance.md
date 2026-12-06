@@ -2,16 +2,16 @@
 
 Choose the smallest scope that matches the **current** problem. Never scaffold multi-module governance for a 1–3 workflow app.
 
-## Scope Decision
+## Scope Defaults
 
 | Predicate | Scope `S` — Lean App / API (Default) | Scope `M` — Modular Monolith |
 | :--- | :--- | :--- |
 | **Trigger** | 1–3 core workflows, MVP, portfolio app | >3 independent domains sharing one deployment |
-| **Layout** | Flat vertical slices (`models.py`, `domain.py`, `service.py`, `routes.py` or Django app) | `src/modules/<domain>/` (same 4–5 files + `api.py` public facade) |
-| **Module enforcement** | None (`tach.toml` forbidden) | `tach.toml` allowing cross-module imports **only** via `<domain>.api` |
-| **`AGENTS.md` ceiling** | **30–45 lines** | **45–60 lines** |
+| **Layout** | Flat vertical slices (`models.py`, `domain.py`, `service.py`, `routes.py`; or standard Django app) | `src/modules/<domain>/` (flat slice + `api.py` public facade) |
+| **Module enforcement** | None (skip `tach.toml`) | `tach.toml` allowing cross-module imports **only** via `<domain>.api` |
+| **`AGENTS.md` ceiling** | **~30–45 lines** | **~45–60 lines** |
 
-Split a file into a subfolder (e.g. `routes/`) **only** after it exceeds ~350 lines. Never create `application/ports/`, `infrastructure/adapters/`, `presentation/`, or `composition.py` boilerplate by default.
+These thresholds (~350 lines before splitting into a subpackage, >3 domains for Scope M) are pragmatic defaults — adjust only when real coupling justifies it. Never create `application/ports/`, `infrastructure/adapters/`, `presentation/`, or `composition.py` boilerplate by default.
 
 ## Standard Tooling (`pyproject.toml`)
 
@@ -36,9 +36,9 @@ Write `AGENTS.md` in the user's requested project language using **exactly these
 - Checks: `uv run ruff check . && uv run ruff format --check . && uv run basedpyright && uv run pytest`
   (Scope M adds: `&& uv run tach check`)
 
-## 2. Structure & Boundaries
+## 2. Structure & Boundaries (Contextual Defaults)
 - Scope [S|M]: <list actual folders — max 5 lines>.
-- Pure rules/transitions stay in `domain.py` (no framework/DB/I/O imports).
+- Keep pure non-I/O rules in `domain.py` (or rich `models.py`/`QuerySet` in Django); avoid stateless `*Service` / `composition.py` boilerplate.
 - Use <Framework> batteries directly (`<e.g. SQLAlchemyPlugin / Annotated Depends / Django ORM>`).
 - Scope M only: cross-module calls go through `src/modules/<name>/api.py`, enforced by `tach`.
 

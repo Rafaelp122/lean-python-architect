@@ -1,11 +1,13 @@
 ---
 name: lean-python-architect
-description: Use when starting a Python backend project, defining AGENTS.md or repository governance, choosing module structure for Litestar, FastAPI, or Django, refactoring bloated abstractions, or reviewing Python code for overengineering.
+description: Use when starting a Python backend project, defining AGENTS.md or repository governance, choosing or auditing module architecture for Litestar, FastAPI, or Django, or refactoring bloated Python abstractions.
 ---
 
 # Lean Python Architect
 
 **Violating the letter of lean design is violating its spirit.** Python is not Java: modules are namespaces, functions are first-class, and structural typing replaces abstraction trees. Complexity must pay rent at the interface.
+
+**When NOT to use:** Skip for standalone scripts, notebooks, or isolated framework API/syntax questions where no structural, governance, or anti-bloat review decision is involved.
 
 ## Decision Ladder (Before Writing Any Code)
 
@@ -18,11 +20,9 @@ Climb in order and stop at the first rung that solves the problem:
 5. **Installed dependencies:** Does `pyproject.toml` already include a library for it?
 6. **Minimal complete code:** Write only what is required — **never** cut trust-boundary validation, Anti-IDOR ownership checks, transaction atomicity, or contextual error handling.
 
-## Deep Modules & Clean Seams
+## Hard Invariants (Non-Negotiable)
 
-* **Deep over shallow:** Put rich behavior behind a small, simple interface. Apply the **Deletion Test**: if deleting a class, adapter, or layer makes complexity vanish rather than scatter across callers, delete it.
-* **Functional core, imperative shell:** Put pure business rules, scoring, and state transitions in `domain.py` with zero I/O or framework imports. Test pure rules directly with zero mocks.
-* **Functions over stateless classes:** A module of `async def` / `def` functions in `service.py` beats a `class XService` holding 5 constructor dependencies and a separate `composition.py` factory.
+* **Deep over shallow:** Put rich behavior behind a small interface. Apply the **Deletion Test**: if deleting a class, adapter, or layer makes complexity vanish rather than scatter across callers, delete it.
 * **Classify dependencies before introducing any `Protocol`:**
   * *In-process* (pure logic): call directly, zero ports.
   * *Local-substitutable* (PostgreSQL, Valkey/Redis, ORM, `transaction.atomic`, local filesystem): use directly and test against real local/container instances with rollback — **never** wrap in `RepositoryPort`, `UnitOfWork` Protocol, or `InMemoryRepository` fakes.
@@ -32,11 +32,20 @@ Climb in order and stop at the first rung that solves the problem:
 * **Modern Python & contextual errors:** Use `T | None` (PEP 604), `StrEnum`, `frozen=True` dataclasses/structs, and exceptions carrying **offending value + expected shape** (e.g. `f"Cannot claim ticket {id} in status '{status}'; expected '{Status.QUEUED}'."`).
 * **Real integrations only:** Never build fake/placeholder domain flows (simulated biometrics, stubbed government portals) to look feature-complete.
 
+## Contextual Defaults (Adjust When Justified)
+
+* **Functional core, imperative shell:** Put pure non-I/O rules in `domain.py` and keep I/O orchestration as plain functions in `service.py` (instead of stateless `class XService` + `composition.py`). In Django, simple model invariants may live on `models.py` / `QuerySet` directly.
+* **Flat slices first:** Start with 4–5 flat files (`models.py`, `domain.py`, `service.py`, `routes.py` or standard Django app files) and split a file into a package only when it grows past ~350 lines.
+* **Modular boundaries (`tach`):** Keep Scope S flat; promote to Scope M (`src/modules/<domain>/` + `api.py` + `tach.toml`) when >3 independent domains truly need isolation.
+* **Framework data/schema choices:** Choose `SQLModel` vs SQLAlchemy 2.0, `msgspec` vs Pydantic, or `advanced-alchemy` Repository/Service based on query complexity — never as empty pass-through boilerplate.
+
 ## Mode Routing (Read Only What Applies)
 
-* **Starting a project / writing `AGENTS.md` or tooling:** read [references/bootstrap-governance.md](references/bootstrap-governance.md) + the matching framework reference.
+Load **only** the reference files matching your current task and active framework — never read unused framework references (and skip all three framework files for framework-free Python backends):
+
+* **Starting a project / writing `AGENTS.md` or tooling:** read [references/bootstrap-governance.md](references/bootstrap-governance.md) + the matching framework reference (if any).
 * **Designing or coding in a framework:** read **only** the active file — [references/litestar.md](references/litestar.md), [references/fastapi.md](references/fastapi.md), or [references/django.md](references/django.md).
-* **Reviewing or auditing code/diffs (report-first):** read [references/audit-checklist.md](references/audit-checklist.md) + the active framework reference.
+* **Reviewing or auditing code/diffs (report-first):** read [references/audit-checklist.md](references/audit-checklist.md) + the active framework reference (if any).
 
 ## Rationalizations & Red Flags
 
