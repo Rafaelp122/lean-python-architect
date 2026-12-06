@@ -35,7 +35,7 @@ Climb in order and stop at the first rung that solves the problem:
 ## Contextual Defaults (Adjust When Justified)
 
 * **Functional core, imperative shell:** Put pure non-I/O rules in `domain.py` and keep I/O orchestration as plain functions in `service.py` (instead of stateless `class XService` + `composition.py`). In Django, simple model invariants may live on `models.py` / `QuerySet` directly.
-* **Flat slices first:** Start with 4–5 flat files (`models.py`, `domain.py`, `service.py`, `routes.py` or standard Django app files) and split a file into a package only when it grows past ~350 lines.
+* **Split by caller and responsibility, not line count alone:** Start with 4–5 flat files (`models.py`, `domain.py`, `service.py`, `routes.py` or standard Django app files). When a module mixes transversal app infrastructure (e.g. auth middleware/guards, session stores) with feature routes or grows past ~350 lines, extract 1–2 flat complementary files inside the slice (`guards.py`, `sessions.py`, `schemas.py`)—especially in Scope M modular monoliths. Never create horizontal layer subfolders (`ports/`, `adapters/`, `use_cases/`) or single-function micro-files.
 * **Modular boundaries (`tach`):** Keep Scope S flat; promote to Scope M (`src/modules/<domain>/` + `api.py` + `tach.toml`) when >3 independent domains truly need isolation.
 * **Framework data/schema choices:** Choose `SQLModel` vs SQLAlchemy 2.0, `msgspec` vs Pydantic, or `advanced-alchemy` Repository/Service based on query complexity — never as empty pass-through boilerplate.
 

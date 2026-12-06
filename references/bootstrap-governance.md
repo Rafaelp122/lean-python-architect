@@ -7,11 +7,11 @@ Choose the smallest scope that matches the **current** problem. Never scaffold m
 | Predicate | Scope `S` — Lean App / API (Default) | Scope `M` — Modular Monolith |
 | :--- | :--- | :--- |
 | **Trigger** | 1–3 core workflows, MVP, portfolio app | >3 independent domains sharing one deployment |
-| **Layout** | Flat vertical slices (`models.py`, `domain.py`, `service.py`, `routes.py`; or standard Django app) | `src/modules/<domain>/` (flat slice + `api.py` public facade) |
-| **Module enforcement** | None (skip `tach.toml`) | `tach.toml` allowing cross-module imports **only** via `<domain>.api` |
+| **Layout** | Flat vertical slices (`models.py`, `domain.py`, `service.py`, `routes.py`, or Django app); extract `guards.py`/`sessions.py` only when transversal callers need them | `src/modules/<domain>/` (`api.py` facade + flat slice + `guards.py`/`sessions.py`/`schemas.py` by responsibility) |
+| **Module enforcement** | None (skip `tach.toml`) | `tach.toml` allowing cross-module imports **only** via `<domain>.api` (re-export shared guards there if needed) |
 | **`AGENTS.md` ceiling** | **~30–45 lines** | **~45–60 lines** |
 
-These thresholds (~350 lines before splitting into a subpackage, >3 domains for Scope M) are pragmatic defaults — adjust only when real coupling justifies it. Never create `application/ports/`, `infrastructure/adapters/`, `presentation/`, or `composition.py` boilerplate by default.
+These thresholds (~350 lines, >3 domains for Scope M) are pragmatic defaults — split by distinct caller or responsibility rather than line count alone, and adjust when real coupling justifies it. Never create horizontal layer subfolders (`application/ports/`, `infrastructure/adapters/`, `presentation/`, `composition.py`) or single-function micro-files.
 
 ## Standard Tooling (`pyproject.toml`)
 
@@ -38,7 +38,7 @@ Write `AGENTS.md` in the user's requested project language using **exactly these
 
 ## 2. Structure & Boundaries (Contextual Defaults)
 - Scope [S|M]: <list actual folders — max 5 lines>.
-- Keep pure non-I/O rules in `domain.py` (or rich `models.py`/`QuerySet` in Django); avoid stateless `*Service` / `composition.py` boilerplate.
+- Keep pure non-I/O rules in `domain.py` (or rich `models.py`/`QuerySet` in Django); extract flat files (`guards.py`, `sessions.py`, `schemas.py`) only by distinct responsibility/caller—no `ports/`/`adapters/` subfolders or `composition.py`.
 - Use <Framework> batteries directly (`<e.g. SQLAlchemyPlugin / Annotated Depends / Django ORM>`).
 - Scope M only: cross-module calls go through `src/modules/<name>/api.py`, enforced by `tach`.
 

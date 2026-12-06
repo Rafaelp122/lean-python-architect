@@ -38,8 +38,8 @@ Força o agente a subir em ordem e parar no primeiro degrau que resolve o proble
 
 ### 3. Governança Proporcional ao Escopo (Dia 0)
 Calibra a estrutura e o `AGENTS.md` pelo tamanho real do problema, sem perfil "enterprise" no bootstrap:
-* **Escopo S (padrão — 1 a 3 fluxos / MVP / Portfólio):** slices planos (`models.py`, `domain.py`, `service.py`, `routes.py`), sem `tach.toml`, `AGENTS.md` de **30–45 linhas**.
-* **Escopo M (>3 domínios independentes):** `src/modules/<domínio>/` com `api.py` como única fachada pública e `tach.toml` validando fronteiras, `AGENTS.md` de **45–60 linhas**.
+* **Escopo S (padrão — 1 a 3 fluxos / MVP / Portfólio):** slices planos (`models.py`, `domain.py`, `service.py`, `routes.py`, com arquivos complementares planos como `guards.py`/`sessions.py` apenas se houver infraestrutura transversal), sem `tach.toml`, `AGENTS.md` de **30–45 linhas**.
+* **Escopo M (>3 domínios independentes):** `src/modules/<domínio>/` com `api.py` como fachada pública, separação plana por responsabilidade/chamador (`guards.py`, `sessions.py`, `schemas.py` sem subpastas `ports/`/`adapters/`) e `tach.toml` validando fronteiras, `AGENTS.md` de **45–60 linhas**.
 * **Apenas ferramentas padrão:** `uv`, `ruff`, `basedpyright`/`ty`, `pytest` e `gitleaks` (`manage.py check --deploy` em Django). Zero scripts AST customizados.
 
 ### 4. Guias por Framework & Auditoria Report-First
