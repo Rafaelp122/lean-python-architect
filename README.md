@@ -84,6 +84,16 @@ A skill foi validada em cenários de pressão comparando comportamento **sem** a
 
 ---
 
+## Exemplos Concretos (Templates OWASP)
+
+Repositórios template criados usando a `lean-python-architect` (Escopo `S`, cada um com suíte completa contra PostgreSQL 17 + Valkey 8 reais):
+
+* **Litestar:** [`litestar-owasp-auth-template`](https://github.com/Rafaelp122/litestar-owasp-auth-template)
+* **FastAPI:** [`fastapi-owasp-auth-template`](https://github.com/Rafaelp122/fastapi-owasp-auth-template)
+* **Django (+ Django Ninja):** [`django-owasp-auth-template`](https://github.com/Rafaelp122/django-owasp-auth-template)
+
+---
+
 ## Licença
 
 MIT — veja [`LICENSE`](LICENSE).
