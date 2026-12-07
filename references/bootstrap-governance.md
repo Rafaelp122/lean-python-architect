@@ -9,6 +9,7 @@ Choose the smallest scope that matches the **current** problem. Never scaffold m
 | **Trigger** | 1–3 core workflows, MVP, portfolio app | >3 independent domains sharing one deployment |
 | **Layout** | Flat vertical slices (`models.py`, `domain.py`, `service.py`, `routes.py`, or Django app); extract `guards.py`/`sessions.py` only when transversal callers need them | `src/modules/<domain>/` (`api.py` facade + flat slice + `guards.py`/`sessions.py`/`schemas.py` by responsibility) |
 | **Module enforcement** | None (skip `tach.toml`) | `tach.toml` allowing cross-module imports **only** via `<domain>.api` (re-export shared guards there if needed) |
+| **Module docs** | Optional; add `docs/<slice>.md` only for public templates or non-obvious concurrency/security flows | Concise `docs/<module>.md` (~80–140 lines): decisions, barrier order, DB/cache side effects, trade-offs (no OpenAPI duplication) |
 | **`AGENTS.md` ceiling** | **~30–45 lines** | **~45–60 lines** |
 
 These thresholds (~350 lines, >3 domains for Scope M) are pragmatic defaults — split by distinct caller or responsibility rather than line count alone, and adjust when real coupling justifies it. Never create horizontal layer subfolders (`application/ports/`, `infrastructure/adapters/`, `presentation/`, `composition.py`) or single-function micro-files.
@@ -45,7 +46,8 @@ Write `AGENTS.md` in the user's requested project language using **exactly these
 ## 3. Non-Negotiable Rules
 - No `RepositoryPort`, `UnitOfWork` Protocol, or `InMemoryRepository` over the local DB.
 - `Protocol` / `Callable` seams only for external third-party APIs (Stripe, SMS, S3, media).
-- Validate inputs at the HTTP/WS edge, enforce resource ownership (Anti-IDOR), commit transactions cleanly, and raise contextual exceptions (`offending value + expected shape`).
+- Validate inputs at the HTTP/WS edge, enforce resource ownership (Anti-IDOR), and commit transactions cleanly.
+- Emit stdlib JSON logs (`request_id` + redacted secrets); keep rich error diagnostics in server logs and return sanitized RFC 7807 `public_detail` to clients.
 - Never simulate fake domain integrations (stubbed external portals/biometrics).
 
 ## 4. Definition of Done

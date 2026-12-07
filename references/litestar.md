@@ -16,10 +16,11 @@ Lean into Litestar's built-in primitives instead of assembling manual DI contain
   * Reuse `advanced-alchemy` mixins (`UUIDv7AuditBase`, `BigIntAuditBase`) and built-in `LimitOffsetPagination` / filters.
   * **Anti-bloat rule:** Do **not** wrap every model in a pass-through `SQLAlchemyAsyncRepository` + `SQLAlchemyAsyncRepositoryService` pair for trivial 1-query endpoints. Use repository/service subclasses only when encapsulating nontrivial reusable queries/filters — and never hide SQLAlchemy behind a separate `Protocol` (`RepositoryPort`).
 * **Serialization & Contracts (`msgspec`):** Prefer `msgspec.Struct` (with `Meta(rename="camel")` if the client requires camelCase) or Litestar native DTOs over duplicating ORM-to-Pydantic mapper classes.
-* **Realtime & State (`Channels` & `Store`):**
+* **Realtime & State (`Channels`, `Store` & direct `redis`):**
   * Use Litestar's `ChannelsPlugin` (backed by Valkey/Redis) for WebSocket and SSE fanout instead of writing a custom Pub/Sub broker wrapper.
-  * Use Litestar's native `Store` (`RedisStore` / Valkey) for caching, rate limiting, and sessions.
-* **Errors:** Map domain exceptions cleanly with `exception_handlers` on `Litestar(...)` using RFC 7807 / structured problem payloads, including the offending value and expected state.
+  * Use Litestar's native `Store` (`RedisStore` / Valkey) for caching and sessions; use `redis.asyncio.Redis` on `app.state` directly when atomic Lua scripts (`INCR` + `EXPIRE` + `TTL`) are required.
+* **Errors & Structured Logging:**
+  * Set `ProblemDetailsConfig(enable_for_all_http_exceptions=False)` and register explicit handlers for `DomainError`, `ValidationException`, `HTTPException`, and unhandled `Exception` so raw `msgspec` parser details or internal keys never reach clients — log `internal_message` at `WARNING`/`ERROR` in stdlib JSON logs with `ContextVar` `request_id` and key redaction, and return only safe RFC 7807 `public_detail`.
 
 ## Testing
 

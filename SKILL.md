@@ -18,7 +18,7 @@ Climb in order and stop at the first rung that solves the problem:
 3. **Python `stdlib`:** Can `pathlib`, `StrEnum`, `dataclasses`, `functools`, `itertools`, `contextlib`, or `match/case` do it cleanly?
 4. **Framework batteries:** Do Litestar, FastAPI, or Django already provide this natively (DI, session lifecycle, channels, stores, ORM, auth, validation)?
 5. **Installed dependencies:** Does `pyproject.toml` already include a library for it?
-6. **Minimal complete code:** Write only what is required — **never** cut trust-boundary validation, Anti-IDOR ownership checks, transaction atomicity, or contextual error handling.
+6. **Minimal complete code:** Write only what is required — **never** cut trust-boundary validation, Anti-IDOR ownership checks, transaction atomicity, sanitized error handling, or structured logging.
 
 ## Hard Invariants (Non-Negotiable)
 
@@ -29,7 +29,9 @@ Climb in order and stop at the first rung that solves the problem:
   * *True external / remote-owned* (Stripe, SendGrid, Twilio, S3, LiveKit, external HTTP APIs): inject a small `Protocol` or typed `Callable` at the seam; swap with a named fake in unit tests.
   * *Rule of seams:* one real implementation means a hypothetical seam — do not add a `Protocol` unless real variation or external I/O demands it.
 * **Locality over artificial fragmentation:** Keep related flow cohesive. **Never** enforce arbitrary nesting caps (`depth <= 2`) or split 1 readable 35-line function into tiny single-use helpers.
-* **Modern Python & contextual errors:** Use `T | None` (PEP 604), `StrEnum`, `frozen=True` dataclasses/structs, and exceptions carrying **offending value + expected shape** (e.g. `f"Cannot claim ticket {id} in status '{status}'; expected '{Status.QUEUED}'."`).
+* **Modern Python:** Use `T | None` (PEP 604), `StrEnum`, and `frozen=True` dataclasses/structs.
+* **Contextual logs internally, sanitized errors publicly:** Put **offending value + expected shape/state**, cache keys, and internal IDs inside `internal_message` + server-side logs (`WARNING`/`ERROR`); return **only** safe `public_detail` (e.g. RFC 7807/9457 `application/problem+json`) to clients. Always override raw framework handlers (`ValidationException`/`RequestValidationError`, `HTTPException`/`HttpError`, `CSRF_FAILURE_VIEW`, unhandled `500`) so parser/DB/infra details never leak.
+* **Structured JSON logging (`stdlib` first):** Emit JSON logs using `logging` + `json` + `ContextVar` (`request_id`) with recursive key redaction (`password`, `token`, `secret`, `cookie`, `authorization`, `csrf`, `session_id`) and hashed/opaque identifiers for security events. Skip `structlog` unless already required.
 * **Real integrations only:** Never build fake/placeholder domain flows (simulated biometrics, stubbed government portals) to look feature-complete.
 
 ## Contextual Defaults (Adjust When Justified)
@@ -38,6 +40,7 @@ Climb in order and stop at the first rung that solves the problem:
 * **Split by caller and responsibility, not line count alone:** Start with 4–5 flat files (`models.py`, `domain.py`, `service.py`, `routes.py` or standard Django app files). When a module mixes transversal app infrastructure (e.g. auth middleware/guards, session stores) with feature routes or grows past ~350 lines, extract 1–2 flat complementary files inside the slice (`guards.py`, `sessions.py`, `schemas.py`)—especially in Scope M modular monoliths. Never create horizontal layer subfolders (`ports/`, `adapters/`, `use_cases/`) or single-function micro-files.
 * **Modular boundaries (`tach`):** Keep Scope S flat; promote to Scope M (`src/modules/<domain>/` + `api.py` + `tach.toml`) when >3 independent domains truly need isolation.
 * **Framework data/schema choices:** Choose `SQLModel` vs SQLAlchemy 2.0, `msgspec` vs Pydantic, or `advanced-alchemy` Repository/Service based on query complexity — never as empty pass-through boilerplate.
+* **Pragmatic module documentation (decisions over paraphrasing):** For public templates, `Scope M` modules, or non-obvious concurrency/security flows, maintain concise `docs/<slice>.md` (~80–140 lines) covering **decisions, security/concurrency barrier ordering, DB/cache side effects, and trade-offs** (`<= 5`-line snippets max). Skip `docs/` on trivial `Scope S` CRUDs, and **never** paraphrase code line-by-line, duplicate OpenAPI schemas, or add custom `docs_check` scripts.
 
 ## Mode Routing (Read Only What Applies)
 
@@ -56,11 +59,14 @@ Load **only** the reference files matching your current task and active framewor
 | "Senior code needs `Clock`, `UnitOfWork`, and `TransactionManager` Protocols." | Python is not Java. Wrap only external third-party I/O; use `datetime.now(UTC)`, framework DB sessions, and `transaction.atomic` directly. |
 | "Let's add an AST test script to enforce `depth <= 2` and layer rules." | Use `ruff`, `basedpyright`/`ty`, and `pytest`. Add `tach` only when >3 independent modules exist. Never add custom AST policing scripts. |
 | "I'll write a thick `AGENTS.md` so agents don't make mistakes." | Bloated `AGENTS.md` files cause ceremony and boilerplate. Keep `AGENTS.md` strictly under 60 lines. |
+| "Let the framework return validation/HTTP error details; add `structlog` for JSON logs." | Default `RequestValidationError`/`HTTPException`/`CSRF_FAILURE_VIEW` can leak parser inputs or infra details. Override handlers to return sanitized RFC 7807, log `internal_message` with stdlib `logging` + `json` + `ContextVar` + key redaction. |
+| "Good docs explain every field and step of every function." | Code and OpenAPI already show signatures and fields. Docs should explain only **why**, barrier ordering, DB/cache side effects, and trade-offs. |
 
 ### Red Flags — STOP and Simplify
 
 * Creating `RepositoryPort`, `UnitOfWork`, or `TransactionManager` Protocols over SQLAlchemy or Django ORM
-* Reimplementing framework batteries (custom DI factories, manual WS Pub/Sub wrappers, custom `Session` factories when a plugin exists)
+* Reimplementing framework batteries (custom DI factories, manual WS Pub/Sub wrappers, custom `Session` factories when a plugin exists) or adding `structlog` over stdlib JSON logging
 * A pass-through `Service` class with `__init__(self, repo)` whose methods just forward calls
-* Generating `AGENTS.md` > 60 lines, `tach.toml` for <= 3 domains, or custom AST audit scripts
+* Returning raw exception/validation/CSRF strings to HTTP clients, or logging unredacted tokens/passwords/emails
+* Generating `AGENTS.md` > 60 lines, `tach.toml` for <= 3 domains, custom AST/doc-check scripts, or line-by-line doc paraphrases
 * Skipping IDOR ownership checks, input validation, or post-commit task dispatch in the name of brevity

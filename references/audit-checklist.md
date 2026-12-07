@@ -11,13 +11,15 @@ Operate **report-first**: inspect the code or diff and deliver concrete findings
   * No DB row locks (`select_for_update`) held across external network calls.
   * Background tasks dispatched inside `transaction.on_commit(...)` (Django) or strictly after DB `commit()` (Litestar/FastAPI).
   * Large Postgres migrations use `AddIndexConcurrently`, `lock_timeout`, `apps.get_model()`, and bounded PK-range backfills.
-* **Error Context:** Exceptions include both offending value and expected shape/state; HTTP transport errors (`HTTPException`) stay at the route layer rather than inside pure domain logic.
+* **Error Boundary & Logging Hygiene:**
+  * Raw framework validation/HTTP/CSRF errors (`RequestValidationError` `ctx`/`input`/`msg`, `ValidationException` parser extras, Django `CSRF_FAILURE_VIEW`, `HttpError`/`HTTPException` internals) and internal diagnostics (cache/Valkey keys, `internal_message`, offending values) never reach clients; public responses use sanitized `public_detail` (RFC 7807).
+  * `internal_message` (`offending value + expected shape`) and unexpected exceptions are logged server-side via stdlib JSON logging with `request_id` correlation and sensitive-key redaction (never raw passwords, cookies, session tokens, or unhashed PII).
 
 ### 2. Overengineering & Bloat (What to Delete)
 * **Deletion Test:** Flag any `RepositoryPort`, `UnitOfWork` Protocol, `TransactionManager` Protocol, `Clock` Protocol, or `Service` class that merely forwards calls to the ORM or framework.
 * **Seam Discipline:** Flag any `Protocol` or adapter with only one real implementation (or existing solely to support an `InMemoryRepository` fake of Postgres/ORM).
 * **Over-fragmentation:** Flag 5–6 layer folder trees (`ports/`, `dtos/`, `infrastructure/`, `composition.py`) for simple 1–3 workflow modules, or artificial micro-helpers splitting cohesive logic.
-* **Dead Flexibility & Fake Domain Flows:** Flag unused injected dependencies/query params (e.g. `pagination` on a `GET /{id}` route), speculative flags, or placeholder integrations.
+* **Dead Flexibility, Doc/Governance Bloat & Fake Domain Flows:** Flag unused injected dependencies/query params (e.g. `pagination` on a `GET /{id}` route), speculative flags, placeholder integrations, `structlog` added over stdlib JSON logging, custom AST/doc-check policing scripts (`docs_check.py`, `scripts/audit_*.py`, `tests/architecture/`), `AGENTS.md > 60` lines, `tach.toml` on `<= 3` domains, unnecessary `docs/*.md` on trivial Scope S CRUDs, or `docs/*.md` that paraphrase code line-by-line / duplicate OpenAPI schemas instead of documenting decisions, barrier order, side effects, and trade-offs.
 
 ### 3. Framework Idioms & Performance
 * **Stdlib / Framework Bypass:** Code reimplementing `stdlib` or native framework features (`Channels`/`Store`/`SQLAlchemyPlugin` in Litestar; `Annotated` `Depends` / `lifespan` in FastAPI; QuerySets/Forms/`transaction.atomic` in Django).

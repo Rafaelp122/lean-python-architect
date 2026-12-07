@@ -26,11 +26,13 @@ Força o agente a subir em ordem e parar no primeiro degrau que resolve o proble
 3. **Python `stdlib`** — `pathlib`, `StrEnum`, `dataclasses`, `functools`, `itertools`, `contextlib`, `match/case`.
 4. **Baterias do framework** — recursos nativos do Litestar, FastAPI ou Django.
 5. **Dependência já instalada** — usar o que já está no `pyproject.toml`.
-6. **Código mínimo completo** — sem jamais abrir mão de validação na fronteira de confiança, proteção **Anti-IDOR**, atomicidade transacional e erros contextualizados (*valor ofensivo + formato esperado*).
+6. **Código mínimo completo** — sem jamais abrir mão de validação na fronteira de confiança, proteção **Anti-IDOR**, atomicidade transacional, logging estruturado em JSON (`stdlib`) e respostas de erro sanitizadas (RFC 7807 sem vazar detalhes internos).
 
-### 2. Módulos Profundos & Costuras Reais
+### 2. Módulos Profundos, Segurança na Borda & Documentação Arquitetural
 * **Functional Core, Imperative Shell:** regras puras em `domain.py` (sem I/O ou imports de framework), testadas direto sem mocks.
 * **Funções vencem classes stateless:** fluxos em `service.py` como funções `async def` / `def`, evitando classes `Service` com 5 dependências e fábricas `composition.py`.
+* **Erro interno vs. erro público & Logging JSON:** diagnósticos ricos (`internal_message` + `request_id` com redação automática de segredos) ficam apenas nos logs `stdlib` JSON do servidor; clientes recebem exclusivamente `public_detail` sanitizado (sobrescrevendo handlers padrão de validação/CSRF/HTTP).
+* **Documentação sem paráfrase:** em templates, `Scope M` ou fluxos complexos multi-store, `docs/<slice>.md` documenta apenas **decisões, ordem de barreiras, efeitos em DB/cache e trade-offs** — nunca paráfrase linha a linha nem duplicação do OpenAPI.
 * **Disciplina de `Protocol`:**
   * *Banco local / ORM / Redis local:* usar direto e testar contra containers reais com rollback — **proibido** `RepositoryPort` ou `InMemoryRepository`.
   * *Serviços externos de terceiros (Stripe, SendGrid, S3, mídia):* `Protocol` ou `Callable` enxuto na borda, com fake nomeado nos testes unitários.

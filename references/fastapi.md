@@ -4,7 +4,7 @@ Keep FastAPI slices flat and expressive. Avoid turning `Depends()` into a multi-
 
 ## Structure & Routing
 
-* **Domain slices:** Organize by domain (`models.py`, `domain.py`, `service.py`, `routes.py`; split `schemas.py` only if `routes.py` exceeds ~350 lines).
+* **Domain slices & root plumbing:** Organize by domain (`models.py`, `domain.py`, `service.py`, `routes.py`; split `schemas.py` only if `routes.py` exceeds ~350 lines). Keep transversal app plumbing (`lifespan`, stdlib JSON logging, global RFC 7807 handlers) in `main.py` or flat `logging.py`/`errors.py` at app root.
 * **Router configuration:** Declare `prefix`, `tags`, and shared `dependencies=[Depends(...)]` on `APIRouter(...)` itself, not in `app.include_router(...)`.
 * **One operation per function:** Define separate functions per HTTP method (`@router.get`, `@router.post`) rather than multiplexing via `@router.api_route`.
 * **Thin routes, plain functions:** Routes parse HTTP inputs, enforce auth/IDOR, call `async def` functions in `service.py`, and return typed models. Avoid stateless `XService` wrapper classes.
@@ -25,3 +25,6 @@ Keep FastAPI slices flat and expressive. Avoid turning `Depends()` into a multi-
 * **Deprecated responses:** Never use `ORJSONResponse` or `UJSONResponse`; rely on typed Pydantic returns.
 * **Streaming & Blocking I/O:** Use `EventSourceResponse` (`fastapi.sse`) + `yield` (`ServerSentEvent`) for SSE; subclass `StreamingResponse` with `media_type` for byte streams. Offload blocking sync work with `asyncer.asyncify` or `anyio.to_thread.run_sync`, and use `httpx` instead of `requests`.
 * **Database:** Use `SQLModel` for simple Scope S CRUDs or SQLAlchemy 2.0 `Mapped[...]` when advanced Postgres constraints/locking are required. Never wrap either in a `RepositoryPort`.
+* **Sanitized Errors & Structured Logging:**
+  * Override `RequestValidationError` (return sanitized RFC 7807 with field `loc` only — never echo raw `ctx`/`input`/`msg`), `StarletteHTTPException`, and unhandled `Exception` alongside `DomainError`.
+  * Log `internal_message`, validation context, and tracebacks via stdlib JSON logging (`ContextVar` `request_id` in HTTP middleware + sensitive-key redaction), returning only safe `public_detail` to clients.
