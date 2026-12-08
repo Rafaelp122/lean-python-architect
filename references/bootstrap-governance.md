@@ -9,6 +9,7 @@ Choose the smallest scope that matches the **current** problem. Never scaffold m
 | **Trigger** | 1–3 core workflows, MVP, portfolio app | >3 independent domains sharing one deployment |
 | **Layout** | Flat vertical slices (`models.py`, `domain.py`, `service.py`, `routes.py`, or Django app); extract `guards.py`/`sessions.py` only when transversal callers need them | `src/modules/<domain>/` (`api.py` facade + flat slice + `guards.py`/`sessions.py`/`schemas.py` by responsibility) |
 | **Module enforcement** | None (skip `tach.toml`) | `tach.toml` allowing cross-module imports **only** via `<domain>.api` (re-export shared guards there if needed) |
+| **Root security defaults** | Global auth/CSRF preferred; explicit per-route opt-in allowed for tiny 1–2 route apps | **Mandatory opt-out auth + CSRF at app root** (`NinjaAPI(auth=...)`, FastAPI root `protected_router`, Litestar global middleware + `CSRFConfig`) so new domains cannot expose unprotected endpoints silently |
 | **Module docs** | Optional; add `docs/<slice>.md` only for public templates or non-obvious concurrency/security flows | Concise `docs/<module>.md` (~80–140 lines): decisions, barrier order, DB/cache side effects, trade-offs (no OpenAPI duplication) |
 | **`AGENTS.md` ceiling** | **~30–45 lines** | **~45–60 lines** |
 
@@ -46,7 +47,7 @@ Write `AGENTS.md` in the user's requested project language using **exactly these
 ## 3. Non-Negotiable Rules
 - No `RepositoryPort`, `UnitOfWork` Protocol, or `InMemoryRepository` over the local DB.
 - `Protocol` / `Callable` seams only for external third-party APIs (Stripe, SMS, S3, media).
-- Validate inputs at the HTTP/WS edge, enforce resource ownership (Anti-IDOR), and commit transactions cleanly.
+- Validate inputs at the HTTP/WS edge, keep auth + CSRF **opt-out** at the app root, enforce resource ownership (Anti-IDOR) explicitly in queries/actions, and commit transactions cleanly.
 - Emit stdlib JSON logs (`request_id` + redacted secrets); keep rich error diagnostics in server logs and return sanitized RFC 7807 `public_detail` to clients.
 - Never simulate fake domain integrations (stubbed external portals/biometrics).
 

@@ -5,6 +5,7 @@ Operate **report-first**: inspect the code or diff and deliver concrete findings
 ## Review Pass (Check in Order)
 
 ### 1. Trust Boundaries, Security & Data Integrity (Critical)
+* **Opt-Out Auth & CSRF at Root:** Verify authentication and unsafe-method CSRF are wired globally at the app root (`NinjaAPI(auth=...)`, FastAPI root `protected_router`, Litestar global auth middleware + `CSRFConfig`); flag any router/module where forgetting a per-route decorator/argument leaves endpoints unauthenticated or CSRF-unprotected.
 * **Anti-IDOR / Authz:** Every endpoint accepting a resource ID verifies ownership or role permission (`order.owner_id == current_user.id`) before returning or mutating data.
 * **Input & Financial Types:** Boundaries validate bounds (`limit` `ge=1, le=100`; non-empty strings); monetary values use `Decimal` or integer minor units (`cents`), never `float`.
 * **Concurrency & Transactions:**

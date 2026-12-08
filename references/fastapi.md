@@ -5,7 +5,7 @@ Keep FastAPI slices flat and expressive. Avoid turning `Depends()` into a multi-
 ## Structure & Routing
 
 * **Domain slices & root plumbing:** Organize by domain (`models.py`, `domain.py`, `service.py`, `routes.py`; split `schemas.py` only if `routes.py` exceeds ~350 lines). Keep transversal app plumbing (`lifespan`, stdlib JSON logging, global RFC 7807 handlers) in `main.py` or flat `logging.py`/`errors.py` at app root.
-* **Router configuration:** Declare `prefix`, `tags`, and shared `dependencies=[Depends(...)]` on `APIRouter(...)` itself, not in `app.include_router(...)`.
+* **Router configuration & opt-out root security:** Declare `prefix`, `tags`, and shared `dependencies=[Depends(...)]` on `APIRouter(...)` itself. Mount feature routers under a root `protected_router = APIRouter(dependencies=[Depends(get_current_user), Depends(require_csrf_on_unsafe_methods)])` in `main.py` and keep only explicit public routes (`/health`, `/login`, `/register`) outside it so new modules inherit auth + CSRF automatically.
 * **One operation per function:** Define separate functions per HTTP method (`@router.get`, `@router.post`) rather than multiplexing via `@router.api_route`.
 * **Thin routes, plain functions:** Routes parse HTTP inputs, enforce auth/IDOR, call `async def` functions in `service.py`, and return typed models. Avoid stateless `XService` wrapper classes.
 
