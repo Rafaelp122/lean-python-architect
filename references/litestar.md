@@ -1,28 +1,27 @@
-# Litestar Architecture & Native Batteries
+# Litestar — Lean Architecture & Native Batteries
 
-Lean into Litestar's built-in primitives instead of assembling manual DI containers, custom session factories, or WebSocket connection managers.
+Lean into Litestar primitives instead of manual DI containers, custom session factories, or Pub/Sub wrappers.
+
+*(For auth middleware, `CSRFConfig`, `ProblemDetailsConfig`, logging, and Outbox, load `python-web-security`.)*
 
 ## Structure & Conventions
 
-* **Domain-clustered layout:** Group controllers/handlers, models, pure domain rules, and functions by business domain (e.g. `src/tickets/models.py`, `domain.py`, `service.py`, `routes.py`), never horizontal global folders (`controllers/`, `dtos/`, `services/`).
-* **Async-first:** Keep all HTTP/WS handlers and I/O `async def` so ASGI servers like `granian` or `uvicorn` never block the event loop. Offload unavoidable blocking calls explicitly (`anyio.to_thread.run_sync`).
-* **Modern typing:** Use `from __future__ import annotations` (when runtime introspection permits) and PEP 604 unions (`T | None`).
+* **Domain-clustered layout:** Group handlers, models, pure rules, and service functions by domain (`src/<domain>/models.py`, `domain.py`, `service.py`, `routes.py`), never global horizontal folders (`controllers/`, `dtos/`, `services/`).
+* **Cross-module facade (Scope `M/L`):** Keep `routes.py` HTTP-only and expose internal calls via `interfaces.py`.
+* **Async-first:** Keep HTTP/WS handlers and I/O `async def` so `granian`/`uvicorn` never block. Offload blocking sync work with `anyio.to_thread.run_sync`.
+* **Modern typing:** Use PEP 604 unions (`T | None`) and `from __future__ import annotations` when introspection allows.
 
 ## Native Batteries to Use First
 
-* **Dependency Injection (`Provide` & `State`):** Wire request dependencies directly via `Provide(...)` on the `Router`, `Controller`, or `Litestar` app, and store shared pools (Valkey, HTTPX) on `app.state` via `lifespan`. **Do not** add external DI containers (`Dishka`) or multi-hundred-line `composition.py` factories in Scope S/M.
+* **DI (`Provide` & `State`):** Wire request dependencies via `Provide(...)` on `Router`, `Controller`, or `Litestar`. Store shared pools (DB, Redis/Valkey, HTTPX) on `app.state` via `lifespan`. Avoid external DI containers (`Dishka`) or `composition.py` pyramids in Scope `S`/`M`.
 * **Persistence (`advanced-alchemy`):**
-  * Use `SQLAlchemyPlugin` (`SQLAlchemyAsyncConfig`) to manage `AsyncSession`, commit/rollback lifecycle, and `db_session` injection automatically.
-  * Reuse `advanced-alchemy` mixins (`UUIDv7AuditBase`, `BigIntAuditBase`) and built-in `LimitOffsetPagination` / filters.
-  * **Anti-bloat rule:** Do **not** wrap every model in a pass-through `SQLAlchemyAsyncRepository` + `SQLAlchemyAsyncRepositoryService` pair for trivial 1-query endpoints. Use repository/service subclasses only when encapsulating nontrivial reusable queries/filters — and never hide SQLAlchemy behind a separate `Protocol` (`RepositoryPort`).
-* **Serialization & Contracts (`msgspec`):** Prefer `msgspec.Struct` (with `Meta(rename="camel")` if the client requires camelCase) or Litestar native DTOs over duplicating ORM-to-Pydantic mapper classes.
-* **Realtime & State (`Channels`, `Store` & direct `redis`):**
-  * Use Litestar's `ChannelsPlugin` (backed by Valkey/Redis) for WebSocket and SSE fanout instead of writing a custom Pub/Sub broker wrapper.
-  * Use Litestar's native `Store` (`RedisStore` / Valkey) for caching and sessions; use `redis.asyncio.Redis` on `app.state` directly when atomic Lua scripts (`INCR` + `EXPIRE` + `TTL`) are required.
-* **Errors & Structured Logging:**
-  * Set `ProblemDetailsConfig(enable_for_all_http_exceptions=False)` and register explicit handlers for `DomainError`, `ValidationException`, `HTTPException`, and unhandled `Exception` so raw `msgspec` parser details or internal keys never reach clients — log `internal_message` at `WARNING`/`ERROR` in stdlib JSON logs with `ContextVar` `request_id` and key redaction, and return only safe RFC 7807 `public_detail`.
+  * Use `SQLAlchemyPlugin` (`SQLAlchemyAsyncConfig`) for `AsyncSession`, commit/rollback lifecycle, and `db_session` injection.
+  * Reuse `UUIDv7AuditBase`/`BigIntAuditBase` and built-in `LimitOffsetPagination`/filters.
+  * **Anti-bloat rule:** Skip pass-through `SQLAlchemyAsyncRepository` + `SQLAlchemyAsyncRepositoryService` pairs on trivial 1-query endpoints; never wrap SQLAlchemy in a `RepositoryPort`.
+* **Serialization (`msgspec`):** Prefer `msgspec.Struct` (with `Meta(rename="camel")` if needed) or native DTOs over redundant ORM-to-Pydantic mapper layers.
+* **Realtime & cache:** Use `ChannelsPlugin` (Redis/Valkey) for WS/SSE fanout and native `RedisStore` for caching/sessions; use `redis.asyncio.Redis` directly for atomic Lua scripts.
 
 ## Testing
 
 * Pure rules in `domain.py`: unit test directly with zero mocks.
-* Handlers, `SELECT ... FOR UPDATE SKIP LOCKED`, Valkey ZSETs, and Channels WS streams: test via `AsyncTestClient` against real Postgres + Valkey containers with transaction rollback or isolated keys. Use `Protocol`/`Callable` fakes **only** for external third-party APIs.
+* Handlers, locks (`SKIP LOCKED`), and Channels: test via `AsyncTestClient` against real Postgres + Redis/Valkey with rollback or isolated keys. Use `Protocol`/`Callable` fakes only for external third-party APIs.

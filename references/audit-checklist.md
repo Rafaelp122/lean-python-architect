@@ -1,37 +1,32 @@
 # On-Demand Code Review & Audit Protocol (Report-First)
 
-Operate **report-first**: inspect the code or diff and deliver concrete findings before making edits. Do not invent custom AST scripts; evaluate design and correctness directly.
+Operate **report-first**: deliver concrete findings before editing code. Evaluate design directly — never invent custom AST style-policing scripts.
+
+*(For deep OWASP, auth/CSRF, RFC 7807, JSON logging, multi-tenancy/RLS, or Outbox reviews, also load `python-web-security`.)*
 
 ## Review Pass (Check in Order)
 
-### 1. Trust Boundaries, Security & Data Integrity (Critical)
-* **Opt-Out Auth & CSRF at Root:** Verify authentication and unsafe-method CSRF are wired globally at the app root (`NinjaAPI(auth=...)`, FastAPI root `protected_router`, Litestar global auth middleware + `CSRFConfig`); flag any router/module where forgetting a per-route decorator/argument leaves endpoints unauthenticated or CSRF-unprotected.
-* **Anti-IDOR / Authz:** Every endpoint accepting a resource ID verifies ownership or role permission (`order.owner_id == current_user.id`) before returning or mutating data.
-* **Input & Financial Types:** Boundaries validate bounds (`limit` `ge=1, le=100`; non-empty strings); monetary values use `Decimal` or integer minor units (`cents`), never `float`.
-* **Concurrency & Transactions:**
-  * No DB row locks (`select_for_update`) held across external network calls.
-  * Background tasks dispatched inside `transaction.on_commit(...)` (Django) or strictly after DB `commit()` (Litestar/FastAPI).
-  * Large Postgres migrations use `AddIndexConcurrently`, `lock_timeout`, `apps.get_model()`, and bounded PK-range backfills.
-* **Error Boundary & Logging Hygiene:**
-  * Raw framework validation/HTTP/CSRF errors (`RequestValidationError` `ctx`/`input`/`msg`, `ValidationException` parser extras, Django `CSRF_FAILURE_VIEW`, `HttpError`/`HTTPException` internals) and internal diagnostics (cache/Valkey keys, `internal_message`, offending values) never reach clients; public responses use sanitized `public_detail` (RFC 7807).
-  * `internal_message` (`offending value + expected shape`) and unexpected exceptions are logged server-side via stdlib JSON logging with `request_id` correlation and sensitive-key redaction (never raw passwords, cookies, session tokens, or unhashed PII).
+### 1. Correctness & Boundaries (Critical)
+* **Boundary validation & numeric types:** Inputs validate bounds (non-empty strings, pagination limits); money uses `Decimal` or integer minor units, never `float`.
+* **Ownership & authz:** Endpoints accepting a resource ID verify ownership or permission before returning or mutating data.
+* **Transactions & locks:** Do not hold DB row locks (`select_for_update`) across external network calls; dispatch background tasks strictly after commit (`transaction.on_commit` in Django).
 
-### 2. Overengineering & Bloat (What to Delete)
-* **Deletion Test:** Flag any `RepositoryPort`, `UnitOfWork` Protocol, `TransactionManager` Protocol, `Clock` Protocol, or `Service` class that merely forwards calls to the ORM or framework.
-* **Seam Discipline:** Flag any `Protocol` or adapter with only one real implementation (or existing solely to support an `InMemoryRepository` fake of Postgres/ORM).
-* **Over-fragmentation:** Flag 5–6 layer folder trees (`ports/`, `dtos/`, `infrastructure/`, `composition.py`) for simple 1–3 workflow modules, or artificial micro-helpers splitting cohesive logic.
-* **Dead Flexibility, Doc/Governance Bloat & Fake Domain Flows:** Flag unused injected dependencies/query params (e.g. `pagination` on a `GET /{id}` route), speculative flags, placeholder integrations, `structlog` added over stdlib JSON logging, custom AST/doc-check policing scripts (`docs_check.py`, `scripts/audit_*.py`, `tests/architecture/`), `AGENTS.md > 60` lines, `tach.toml` on `<= 3` domains, unnecessary `docs/*.md` on trivial Scope S CRUDs, or `docs/*.md` that paraphrase code line-by-line / duplicate OpenAPI schemas instead of documenting decisions, barrier order, side effects, and trade-offs.
+### 2. Bloat & Overengineering (Delete / Collapse)
+* **Deletion Test:** Flag `RepositoryPort`, `UnitOfWork`, `TransactionManager`, or `Clock` Protocols, and stateless `Service` classes that just forward ORM calls.
+* **Seam discipline:** Flag any `Protocol` or adapter with one real implementation (or existing only for an `InMemoryRepository` fake).
+* **Over-fragmentation:** Flag hexagonal folder trees (`ports/`, `dtos/`, `infrastructure/`, `composition.py`) on 1–3 workflow slices, or artificial micro-helpers splitting cohesive logic.
+* **Dead flexibility & governance bloat:** Flag unused params/deps, speculative flags, placeholder flows, custom AST style scripts, `AGENTS.md > 60` lines, `tach.toml` on `<= 3` domains, or line-by-line doc paraphrases.
 
 ### 3. Framework Idioms & Performance
-* **Stdlib / Framework Bypass:** Code reimplementing `stdlib` or native framework features (`Channels`/`Store`/`SQLAlchemyPlugin` in Litestar; `Annotated` `Depends` / `lifespan` in FastAPI; QuerySets/Forms/`transaction.atomic` in Django).
-* **FastAPI specifics:** Flag deprecated `ORJSONResponse`/`UJSONResponse`, `Field(..., ...)` Ellipsis defaults, trivial `RootModel`, class dependencies (`Depends()` on `__init__`), and raw ORM returns without a Pydantic return type.
-* **Litestar specifics:** Flag sync blocking I/O inside `async def` handlers and trivial `SQLAlchemyAsyncRepository` wrappers.
-* **Django specifics:** Flag N+1 queries missing `select_related`/`prefetch_related`, QuerySets evaluated inside loops, or SQLAlchemy/Repository layers over Django ORM.
+* **Battery bypass:** Flag code reimplementing `stdlib` or native framework features (`Provide`/`SQLAlchemyPlugin`/`Channels`/`Store`, `Annotated` `Depends`/`lifespan`, Django `QuerySet`/Forms/`transaction.atomic`).
+* **FastAPI:** Flag `ORJSONResponse`/`UJSONResponse`, `Field(...)` Ellipsis defaults, trivial `RootModel`, class `Depends()`, and raw ORM returns without Pydantic return types.
+* **Litestar:** Flag sync blocking I/O inside `async def` handlers and trivial `SQLAlchemyAsyncRepository` pass-through wrappers.
+* **Django:** Flag `basedpyright`-only configs missing `mypy --strict + django-stubs`, N+1 queries missing `select_related`/`prefetch_related`, QuerySets evaluated in loops, `.count()` instead of `.exists()`, or SQLAlchemy over Django ORM.
 
 ## Output Format
 
-Group findings strictly in this order, citing `file:line` (or symbol) and the **smallest fix/deletion**:
+Group findings strictly in this order, citing `file:line` (or symbol) and the smallest fix/deletion:
 
-1. **Critical (Security, Concurrency & Data Integrity)**
+1. **Critical (Correctness & Boundaries)**
 2. **Bloat & Overengineering (Delete / Collapse)**
 3. **Framework Idioms & Maintainability**
